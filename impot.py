@@ -1,21 +1,32 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+# Paramètres fiscaux (revenus 2025, déclarés en 2026) : à mettre à jour chaque année
+SEUIL_EXON_APPRENTI = 21622  # SMIC annuel brut
+TAUX_CSG_CRDS_PRIME = 0.097  # Intéressement, prime placée ou non
+TAUX_SOCIAUX_CRYPTO = 0.186
+TAUX_IR_PFU = 0.128
+TAUX_IR_BAREME = 0.112  # Exemple de taux moyen, à adapter à votre situation
+
+def lire_montant(entry):
+    """Accepte 1500.50, 1 500,50 ou un champ vide (= 0)"""
+    texte = entry.get().replace(" ", "").replace("\u202f", "").replace("\xa0", "").replace(",", ".")
+    return float(texte or 0)
+
 def calculer_impot():
     try:
-        salaire = float(entry_salaire.get())
-        prime_montant = float(entry_prime.get())
+        salaire = lire_montant(entry_salaire)
+        prime_montant = lire_montant(entry_prime)
         prime_placee = var_prime.get()
-        plus_value = float(entry_crypto_gain.get())
-        moins_value = float(entry_crypto_loss.get())
+        plus_value = lire_montant(entry_crypto_gain)
+        moins_value = lire_montant(entry_crypto_loss)
         opt_bar_progressif = var_barprog.get()
 
-        seuil_exon_apprenti = 19744
         revenu_total = salaire + (0 if prime_placee else prime_montant)
 
         # Calcul prime d'intéressement
         if prime_placee:
-            csg_prime = prime_montant * 0.097
+            csg_prime = prime_montant * TAUX_CSG_CRDS_PRIME
             prime_net = prime_montant - csg_prime
             info_prime = (
                 f"Prime placée : exonérée d'impôt\n"
@@ -23,11 +34,11 @@ def calculer_impot():
                 f"Montant net perçu : {prime_net:.2f} €"
             )
         else:
-            csg_prime = prime_montant * 0.172
+            csg_prime = prime_montant * TAUX_CSG_CRDS_PRIME
             prime_net = prime_montant - csg_prime
             info_prime = (
                 f"Prime encaissée : imposable\n"
-                f"Soumise à 17,2 % de prélèvements sociaux = {csg_prime:.2f} €\n"
+                f"Soumise à 9,7 % CSG/CRDS = {csg_prime:.2f} €\n"
                 f"Montant net perçu : {prime_net:.2f} €"
             )
 
@@ -35,15 +46,15 @@ def calculer_impot():
         pv_nette = max(0, plus_value - moins_value)
 
         if opt_bar_progressif:
-            if revenu_total <= seuil_exon_apprenti:
-                impot_crypto = pv_nette * 0.172
-                taux_crypto = "17,2 % (CSG/CRDS uniquement, IR = 0 %)"
+            if revenu_total <= SEUIL_EXON_APPRENTI:
+                impot_crypto = pv_nette * TAUX_SOCIAUX_CRYPTO
+                taux_crypto = "18,6 % (prélèvements sociaux uniquement, IR = 0 %)"
             else:
-                impot_crypto = pv_nette * 0.284  # Exemple : 11,2 % IR + 17,2 %
-                taux_crypto = "28,4 % (11,2 % IR + 17,2 % prélèvements sociaux)"
+                impot_crypto = pv_nette * (TAUX_IR_BAREME + TAUX_SOCIAUX_CRYPTO)
+                taux_crypto = "29,8 % (exemple : 11,2 % IR + 18,6 % prélèvements sociaux)"
         else:
-            impot_crypto = pv_nette * 0.30
-            taux_crypto = "30 % (PFU : 12,8 % IR + 17,2 % sociaux)"
+            impot_crypto = pv_nette * (TAUX_IR_PFU + TAUX_SOCIAUX_CRYPTO)
+            taux_crypto = "31,4 % (PFU : 12,8 % IR + 18,6 % sociaux)"
 
         message = (
             f"Revenu d’apprenti déclaré : {salaire:.2f} €\n"
@@ -91,7 +102,7 @@ entry_crypto_loss.grid(row=4, column=1)
 # Option PFU vs Barème
 var_barprog = tk.BooleanVar(value=True)
 ttk.Label(root, text="Barème progressif pour crypto ?").grid(row=5, column=0, sticky="e")
-ttk.Checkbutton(root, variable=var_barprog, text="Oui (décocher = PFU 30%)").grid(row=5, column=1, sticky="w")
+ttk.Checkbutton(root, variable=var_barprog, text="Oui (décocher = PFU 31,4 %)").grid(row=5, column=1, sticky="w")
 
 # Bouton de calcul
 ttk.Button(root, text="Calculer", command=calculer_impot).grid(row=6, column=0, columnspan=2, pady=15)
